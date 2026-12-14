@@ -24,7 +24,7 @@ Use the URL printed by the running app. Closing its browser tab leaves it runnin
 
 ## Review
 
-Choose **Whole folder** to include individual shots, or **Bursts only** to review bursts. Each photo starts **Undecided**. Use **Delete / Undecided / Keep** in its header; you can keep multiple photos. Choosing Keep as the first decision in an untouched burst marks the other photos Delete by default. Disable that behavior in Settings. Existing Keep or Delete decisions prevent automatic marking.
+Choose **Whole folder** to include individual shots, or **Bursts only** to review bursts. Choose **Continuous** in the **Bursts / Continuous** toggle to show all photos in the current filter together. Left/Right continues across bursts; the individual view shows your position in the full sequence and a scrollable preview strip with gray burst dividers. Switch back to **Bursts** to review one group at a time. Each photo starts **Undecided**. Use **Delete / Undecided / Keep** in its header; you can keep multiple photos. Choosing Keep as the first decision in an untouched burst marks the other photos Delete by default. Disable that behavior in Settings. Existing Keep or Delete decisions prevent automatic marking.
 
 Click a photo or press Enter to open the full-window viewer. Pinch to zoom, drag to pan, and use **Fit** or **0** to reset. At 100%, one original image pixel maps to one screen CSS pixel. Focus score and subject details appear below each grid photo and beneath the filename in the viewer.
 
