@@ -113,7 +113,21 @@ async function analyzeGroups(groups,all){
  try{await Promise.all([worker(),worker()]);report();}finally{analyzing=false;stopping=false;setProgress(0,0);render();}
 }
 function photoFiles(p){return [...p.files,...(p.sidecars||[])];}
-function setConfirmationView(grid){const d=$('confirm');d.classList.toggle('grid-review',grid);$('confirmfiles').hidden=grid;$('confirmpreviews').hidden=!grid;for(const [id,active]of [['confirmlist',!grid],['confirmgrid',grid]]){$(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));}}
+let confirmationTransition=null;
+function setConfirmationView(grid){
+ const d=$('confirm'),changed=d.classList.contains('grid-review')!==grid;
+ const before=d.open&&changed?d.getBoundingClientRect():null;
+ confirmationTransition?.cancel();confirmationTransition=null;
+ for(const content of [$('confirmfiles'),$('confirmpreviews')])for(const animation of content.getAnimations())animation.cancel();
+ d.classList.toggle('grid-review',grid);$('confirmfiles').hidden=grid;$('confirmpreviews').hidden=!grid;
+ for(const [id,active]of [['confirmlist',!grid],['confirmgrid',grid]]){$(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));}
+ if(!before||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const after=d.getBoundingClientRect(),frame=r=>({left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',margin:0,maxWidth:'none',maxHeight:'none'});
+ confirmationTransition=d.animate([frame(before),frame(after)],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});
+ const animation=confirmationTransition;
+ animation.onfinish=()=>{if(confirmationTransition===animation)confirmationTransition=null;};
+ $(grid?'confirmpreviews':'confirmfiles').animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:200,easing:'ease-out'});
+}
 $('confirmlist').onclick=()=>setConfirmationView(false);$('confirmgrid').onclick=()=>setConfirmationView(true);
 function confirmAction(photos){
  if(confirmationPending)return Promise.resolve(false);confirmationPending=true;
