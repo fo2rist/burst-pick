@@ -2,6 +2,8 @@
 
 BurstPick is a macOS-only local photo-culling app, distributed as one executable. Read this file first; open the focused documents below only when needed. Keep README.md written for people using the app, and keep implementation context in doc/.
 
+Use a dedicated Git worktree for each agent session to keep that session's changes isolated.
+
 ## Read when needed
 
 - [Architecture and UI contracts](doc/architecture.md): source map, concurrency, progressive scanning, watcher, frontend state and zoom.
@@ -22,5 +24,7 @@ BurstPick is a macOS-only local photo-culling app, distributed as one executable
 - Do not reintroduce manual focus-region controls, numeric photo-selection shortcuts, estimates warnings, permanent deletion, Empty trash, or status ribbons. Messages are five-second bottom overlay toasts.
 
 ## Finish work
+
+Always commit completed changes and bring those commits back to the local `main` branch before reporting the task finished. A worktree is for isolation, not the final destination: do not leave completed work only in a worktree. Preserve unrelated local changes when integrating, resolve conflicts, and verify that `main` contains the completed commits. Do not push unless requested.
 
 Run checks appropriate to the change; see doc/testing.md. Build before testing the executable. For browser changes, verify live updates/navigation as well as initial rendering. Update the relevant focused docs when behavior changes. If installing the requested update, atomically replace the executable and restart the verified BurstPick listener; report its freshly printed URL, never record authentication tokens in project docs.

@@ -5,6 +5,8 @@ let settings = {gap:1,adjacentGap:1,auto:false};
 const analyses = new Map();
 let viewerPhoto = null, analysisRun = 0, stopping = false;
 let analysisProgress={done:0,total:0};
+const analyzingPhotos=new Set();
+function needsAnalysis(p){return !analyses.has(p.id)||!!analyses.get(p.id).error;}
 let loadingFolder=null, confirmationPending=false;
 const photoZoom = new Map(),gridZoom = new Map();let zoomCleanups=[],viewerZoom=null;
 const fullDetail = new Set();
@@ -56,7 +58,7 @@ function updateScores(){const g=current();if(!g)return;const best=winner(g);for(
 const decisionOptions=[['delete','Delete','X'],['undecided','Undecided','U'],['keep','Keep','C']];
 // Shared by grid cards and the full-window viewer: one selector implementation.
 function decisionSelector(p,viewer=false){const group=el('div',undefined,'decision'+(viewer?' viewerdecision':''));group.dataset.component='photo-decision';group.setAttribute('role','group');group.setAttribute('aria-label',`Decision for ${p.name}`);for(const [value,label,key]of decisionOptions){const b=el('button',label,'decision-'+value+(p.decision===value?' active':''));if(viewer)b.id='viewer'+value;b.dataset.decision=value;b.disabled=busy;b.setAttribute('aria-pressed',String(p.decision===value));b.setAttribute('aria-label',`${label} ${p.name}`);b.title=`${label} (${key}; Shift+${key} to advance)`;b.onclick=()=>setDecision(p,value);group.append(b);}return group;}
-function renderProgress(){const {done,total}=analysisProgress;$('analyzeall').textContent=analyzing?'Stop analysis':'Analyze all';$('analyzeall').disabled=busy||stopping||(!analyzing&&!state.groups.length);$('batchstatus').textContent=total?`${done} of ${total}`:'';$('analysisprogress').max=total||1;$('analysisprogress').value=done;document.querySelector('.analysisstatus').classList.toggle('has-progress',total>0);}
+function renderProgress(){const {done,total}=analysisProgress;$('analyzealllabel').textContent=analyzing?'Stop analysis':'Analyze all';$('analyzeall').disabled=busy||stopping||(!analyzing&&!state.groups.some(g=>g.photos.some(needsAnalysis)));$('analysisprogress').max=total||1;$('analysisprogress').value=done;$('analysisprogress').hidden=!analyzing||!total;const g=current();$('analyze').hidden=settings.auto||!g?.photos.some(needsAnalysis);$('analyze').disabled=busy||analyzing;for(const row of $('groups').children){const active=state.groups.find(g=>g.id===row.dataset.groupId)?.photos.some(p=>analyzingPhotos.has(p.id))||false;row.querySelector('.groupanalysis').hidden=!active;row.setAttribute('aria-busy',String(active));}}
 function setProgress(done,total){analysisProgress={done,total};renderProgress();}
 function setBusy(value){busy=value;for(const id of ['scan','settingsbutton','gap','adjacentgap','auto','autoreject','applysettings','cancelsettings'])$(id).disabled=value;}
 function render(){
@@ -71,12 +73,12 @@ function render(){
  $('groupcount').textContent=gs.length;$('undo').disabled=busy||!state.trashCount;
  renderProgress();const marked=state.groups.flatMap(g=>g.photos).filter(p=>p.decision==='delete').length;$('selectedcount').textContent=marked;$('deleteselected').setAttribute('aria-label',`Move ${marked} selected photos to macOS Trash`);$('deleteselected').disabled=busy||!marked;
  $('warnings').replaceChildren(...(state.warnings||[]).map(t=>el('div',t)));
- $('groups').replaceChildren(...gs.map((group,i)=>{const b=el('button',undefined,i===index?'current':'');b.disabled=busy;const thumb=el('img',undefined,'groupthumb');thumb.src='/api/preview/'+group.photos[0].id+'?thumb=1';thumb.alt='';thumb.loading='lazy';thumb.decoding='async';thumb.width=56;thumb.height=56;thumb.onerror=()=>{thumb.style.visibility='hidden';};const t=el('span',undefined,'grouptext');t.append(el('strong',timeLabel(group.photos[0])),el('small',dateLabel(group.photos[0])));b.append(thumb,t,el('span',String(group.photos.length),'groupbadge '+groupDecisionState(group)));b.setAttribute('aria-label',`Group ${i+1}, ${group.photos.length} photos`);b.onclick=()=>navigate(i);return b;}));
+ $('groups').replaceChildren(...gs.map((group,i)=>{const b=el('button',undefined,i===index?'current':'');b.disabled=busy;b.dataset.groupId=group.id;const line=el('span',undefined,'groupanalysis');line.hidden=!group.photos.some(p=>analyzingPhotos.has(p.id));line.setAttribute('aria-hidden','true');b.setAttribute('aria-busy',String(!line.hidden));const thumb=el('img',undefined,'groupthumb');thumb.src='/api/preview/'+group.photos[0].id+'?thumb=1';thumb.alt='';thumb.loading='lazy';thumb.decoding='async';thumb.width=56;thumb.height=56;thumb.onerror=()=>{thumb.style.visibility='hidden';};const t=el('span',undefined,'grouptext');t.append(el('strong',timeLabel(group.photos[0])),el('small',dateLabel(group.photos[0])));b.append(thumb,t,el('span',String(group.photos.length),'groupbadge '+groupDecisionState(group)),line);b.setAttribute('aria-label',`Group ${i+1}, ${group.photos.length} photos`);b.onclick=()=>navigate(i);return b;}));
  $('welcome').hidden=!!g;$('review').hidden=!g;
  if(!g){if($('viewer').open){$('viewer').close();viewerZoom?.destroy();viewerPhoto=null;}activePhotoID=null;$('welcome').querySelector('h2').textContent=state.folder?(hideComplete?'No incomplete groups to review':mode==='bursts'?'No bursts to review':'No photos in this folder'):'A whole shoot. A few great frames.';return;}
  $('position').textContent=`${g.burst?'BURST':'PHOTO'} ${index+1} / ${gs.length}`;
  $('timestamp').textContent=`${dateLabel(g.photos[0])}, ${timeLabel(g.photos[0])}`;$('camera').textContent=g.photos[0].model.trim()||'Camera unknown';$('frames').textContent=`${g.photos.length} ${g.photos.length===1?'frame':'frames'}${g.photos.some(p=>p.files.length>1)?' · RAW + JPEG':''}${g.photos[0].timeSource!=='capture time'?' · file modification time':''}`;
- $('prev').disabled=busy||index===0;$('next').disabled=busy||index===gs.length-1;$('analyze').hidden=settings.auto;$('analyze').disabled=busy||analyzing;$('keepall').disabled=busy||g.photos.every(p=>p.decision==='keep');$('markall').disabled=busy||g.photos.every(p=>p.decision==='delete');$('suggest').disabled=busy||!winner(g);
+ $('prev').disabled=busy||index===0;$('next').disabled=busy||index===gs.length-1;$('analyze').hidden=settings.auto||!g.photos.some(needsAnalysis);$('analyze').disabled=busy||analyzing;$('keepall').disabled=busy||g.photos.every(p=>p.decision==='keep');$('markall').disabled=busy||g.photos.every(p=>p.decision==='delete');$('suggest').disabled=busy||!winner(g);
  const best=winner(g);
  $('cards').replaceChildren(...g.photos.map((p,i)=>{
   const card=el('article',undefined,'card'+(p.decision==='keep'?' kept':''));card.dataset.id=p.id;card.classList.toggle('currentphoto',p.id===activePhotoID);card.setAttribute('aria-current',String(p.id===activePhotoID));card.addEventListener('pointerdown',()=>selectPhoto(p));
@@ -107,10 +109,10 @@ async function analyze(){
 }
 async function analyzeGroups(groups,all){
  if(busy||analyzing)return;const jobs=groups.flatMap(g=>g.photos.map(p=>({p})));if(!jobs.length)return;
- const queue=all?jobs.filter(({p})=>!analyses.has(p.id)||analyses.get(p.id).error):[...jobs];let done=jobs.length-queue.length;
+ const queue=jobs.filter(({p})=>needsAnalysis(p));if(!queue.length)return;let done=jobs.length-queue.length;
  analyzing=true;stopping=false;message();const run=++analysisRun,folder=state.folder;const report=()=>{if(state.folder===folder)setProgress(done,jobs.length);};render();report();
- async function worker(){while(queue.length&&run===analysisRun){const {p}=queue.shift();const source=state.groups.flatMap(g=>g.photos).find(photo=>photo.id===p.id);if(!source){done++;report();continue;}const region=[];try{const result=await api('analyze/'+p.id,{region});const live=state.groups.flatMap(g=>g.photos).find(photo=>photo.id===p.id);if(live){live.analysis=result;live.analysisRegion=region;analyses.set(p.id,result);}}catch(e){if(state.groups.some(g=>g.photos.some(photo=>photo.id===p.id)))analyses.set(p.id,{error:e.message});}done++;updateScores();report();}}
- try{await Promise.all([worker(),worker()]);report();}finally{analyzing=false;stopping=false;setProgress(0,0);render();}
+ async function worker(){while(queue.length&&run===analysisRun){const {p}=queue.shift();const source=state.groups.flatMap(g=>g.photos).find(photo=>photo.id===p.id);if(!source){done++;report();continue;}const region=[];analyzingPhotos.add(p.id);report();try{const result=await api('analyze/'+p.id,{region});const live=state.groups.flatMap(g=>g.photos).find(photo=>photo.id===p.id);if(live){live.analysis=result;live.analysisRegion=region;analyses.set(p.id,result);}}catch(e){if(state.groups.some(g=>g.photos.some(photo=>photo.id===p.id)))analyses.set(p.id,{error:e.message});}finally{analyzingPhotos.delete(p.id);}done++;updateScores();report();}}
+ try{await Promise.all([worker(),worker()]);report();}finally{analyzingPhotos.clear();analyzing=false;stopping=false;setProgress(0,0);render();}
 }
 function photoFiles(p){return [...p.files,...(p.sidecars||[])];}
 let confirmationTransition=null;
