@@ -50,3 +50,6 @@ main{padding:8px 24px 20px}.burstbar{padding:0 0 5px;margin-bottom:8px;gap:5px 1
 
 /* Per-photo recovery in the deletion confirmation, shared by List and Grid. */
 #confirm #confirmfiles{padding:0;list-style:none;max-height:50vh}.confirmrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}.confirmrow>img{display:block;width:42px;height:42px;flex:0 0 42px;object-fit:cover;border-radius:4px;background:#080b09}.confirmnames{flex:1;min-width:0}.confirmfilename{display:block;overflow-wrap:anywhere;line-height:1.6}#confirm .confirmundo{display:inline-flex;align-items:center;justify-content:center;width:27px;height:27px;padding:5px;flex-shrink:0;background:#222c27;color:var(--text)}.confirmphoto{position:relative}.confirmphoto>.confirmundo{position:absolute;top:7px;right:7px;box-shadow:0 1px 5px #0008}#confirmerror{color:var(--red)}
+
+/* Shared review mode and burst boundaries in the scrolling preview strip. */
+.reviewmode{font-size:11px;padding:6px 8px}.reviewmode span{color:var(--muted)}.reviewmode .active{color:var(--green);font-weight:600}.burstleft>#reviewmode{flex-shrink:0}#viewer .viewerhead>.reviewmode{flex:0 0 auto}.filmstripseparator{display:block;flex:0 0 1px;width:1px;height:24px;background:#778078;margin:0 3px}
