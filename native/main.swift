@@ -25,6 +25,22 @@ func metadata(_ path: String) -> [String: Any] {
         let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [String: Any] ?? [:]
         let ex = p[kCGImagePropertyExifDictionary as String] as? [String: Any] ?? [:]
         let ti = p[kCGImagePropertyTIFFDictionary as String] as? [String: Any] ?? [:]
+        var capture: [String: Double] = [:]
+        func add(_ name: String, _ value: Any?) {
+            if let number = value as? NSNumber, number.doubleValue.isFinite {
+                capture[name] = number.doubleValue
+            }
+        }
+        let iso = ex[kCGImagePropertyExifISOSpeedRatings as String]
+        add("iso", (iso as? [NSNumber])?.first ?? iso)
+        add("aperture", ex[kCGImagePropertyExifFNumber as String])
+        add("seconds", ex[kCGImagePropertyExifExposureTime as String])
+        add("bias", ex[kCGImagePropertyExifExposureBiasValue as String])
+        add("focalLength", ex[kCGImagePropertyExifFocalLength as String])
+        add("program", ex[kCGImagePropertyExifExposureProgram as String])
+        add("metering", ex[kCGImagePropertyExifMeteringMode as String])
+        add("flash", ex[kCGImagePropertyExifFlash as String])
+        if !capture.isEmpty { r["capture"] = capture }
         r["date"] = ex[kCGImagePropertyExifDateTimeOriginal as String] ?? ti[kCGImagePropertyTIFFDateTime as String] ?? ""
         r["subsecond"] = ex[kCGImagePropertyExifSubsecTimeOriginal as String] ?? ""
         r["model"] = ti[kCGImagePropertyTIFFModel as String] ?? ""

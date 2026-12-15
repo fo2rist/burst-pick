@@ -47,7 +47,7 @@ func assemblePhotos(paths []string, metas map[string]meta, infos map[string]os.F
 		if m.Error != "" {
 			warnings = append(warnings, filepath.Base(p)+": "+m.Error)
 		}
-		item := &Photo{ID: identifier(p), Name: filepath.Base(p), Files: []string{}, Time: t, TimeSource: src, Model: m.Model, Sequence: m.Sequence, Width: m.Width, Height: m.Height, path: p, stamps: map[string]stamp{}}
+		item := &Photo{ID: identifier(p), Name: filepath.Base(p), Files: []string{}, Time: t, TimeSource: src, Model: m.Model, Capture: m.Capture, Sequence: m.Sequence, Width: m.Width, Height: m.Height, path: p, stamps: map[string]stamp{}}
 		for _, f := range ps {
 			name := filepath.Base(f)
 			item.Files = append(item.Files, name)

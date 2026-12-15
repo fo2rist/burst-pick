@@ -32,19 +32,20 @@ import (
 var assets embed.FS
 
 type Photo struct {
-	ID             string    `json:"id"`
-	Name           string    `json:"name"`
-	Files          []string  `json:"files"`
-	Sidecars       []string  `json:"sidecars,omitempty"`
-	Time           time.Time `json:"time"`
-	TimeSource     string    `json:"timeSource"`
-	Model          string    `json:"model"`
-	Width          int       `json:"width"`
-	Height         int       `json:"height"`
-	Sequence       Sequence  `json:"sequence,omitempty"`
-	Decision       string    `json:"decision"`
-	Analysis       *Analysis `json:"analysis,omitempty"`
-	AnalysisRegion []float64 `json:"analysisRegion,omitempty"`
+	ID             string             `json:"id"`
+	Name           string             `json:"name"`
+	Files          []string           `json:"files"`
+	Sidecars       []string           `json:"sidecars,omitempty"`
+	Time           time.Time          `json:"time"`
+	TimeSource     string             `json:"timeSource"`
+	Model          string             `json:"model"`
+	Capture        map[string]float64 `json:"capture,omitempty"`
+	Width          int                `json:"width"`
+	Height         int                `json:"height"`
+	Sequence       Sequence           `json:"sequence,omitempty"`
+	Decision       string             `json:"decision"`
+	Analysis       *Analysis          `json:"analysis,omitempty"`
+	AnalysisRegion []float64          `json:"analysisRegion,omitempty"`
 	path           string
 	stamps         map[string]stamp
 }
@@ -86,14 +87,15 @@ type App struct {
 	records                       map[string]PhotoRecord
 }
 type meta struct {
-	Path      string   `json:"path"`
-	Date      string   `json:"date"`
-	Subsecond string   `json:"subsecond"`
-	Model     string   `json:"model"`
-	Width     int      `json:"width"`
-	Height    int      `json:"height"`
-	Error     string   `json:"error"`
-	Sequence  Sequence `json:"sequence"`
+	Path      string             `json:"path"`
+	Date      string             `json:"date"`
+	Subsecond string             `json:"subsecond"`
+	Model     string             `json:"model"`
+	Capture   map[string]float64 `json:"capture,omitempty"`
+	Width     int                `json:"width"`
+	Height    int                `json:"height"`
+	Error     string             `json:"error"`
+	Sequence  Sequence           `json:"sequence"`
 }
 
 var extensions = map[string]bool{".orf": true, ".dng": true, ".pef": true, ".jpg": true, ".jpeg": true, ".png": true, ".heic": true, ".heif": true, ".tif": true, ".tiff": true, ".cr2": true, ".cr3": true, ".nef": true, ".arw": true, ".raf": true, ".rw2": true}
