@@ -2,9 +2,8 @@
 
 BurstPick helps you review bursts, keep your best photographs, and move rejects to macOS Trash. It runs locally from one executable, with a browser interface. Photos and analysis stay on your Mac.
 
-| Grid view | Single-image view |
-| --- | --- |
-| [![Compare four photos from a burst with focus scores and a suggested keeper](doc/screenshots/grid.png)](doc/screenshots/grid.png) | [![Review one photo with the burst filmstrip and Keep selected](doc/screenshots/single-image.png)](doc/screenshots/single-image.png) |
+<a href="doc/screenshots/grid.png"><img src="doc/screenshots/grid.png" width="49%" alt="Grid view comparing four photos from a burst"></a>
+<a href="doc/screenshots/single-image.png"><img src="doc/screenshots/single-image.png" width="49%" alt="Single-image view with the burst filmstrip and Keep selected"></a>
 
 ## Start
 
