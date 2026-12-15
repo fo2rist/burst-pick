@@ -29,3 +29,6 @@
 .photo-info{pointer-events:none}
 .info-toggle{pointer-events:auto}
 .info-panel .flash-icon{width:1.55em;height:1.55em}
+.info-panel .metering-icon{width:1.75em;height:1.5em}
+.info-panel>span[title]{pointer-events:auto;cursor:help}
+.info-panel svg{pointer-events:none}
