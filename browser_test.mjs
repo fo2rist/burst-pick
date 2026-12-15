@@ -65,11 +65,21 @@ try{
  assert(await evaluate(`!$('viewer').open && [...document.querySelectorAll('.card .info-panel')].every(panel=>!panel.hidden&&panel.children.length===9)`));
  assert(await evaluate(`captureFields({iso:200,aperture:2.8,seconds:1/250,bias:0,focalLength:40,program:4,metering:5,flash:8}).map(f=>f[1]).join('|')==='ISO 200|ƒ/2.8|1/250 s|+0.0 EV|40 mm|S|ESP|Flash off'`));
  assert.equal(await evaluate(`captureFields({iso:12800})[0][1]`),'ISO 12k');
+ assert.deepEqual(await evaluate(`(()=>{
+  const cells=photoInfo(new Image(),{capture:{iso:12800,metering:5,flash:8}}).querySelector('.info-panel').children;
+  return [cells[0].title,cells[6].title,cells[7].title];
+ })()`),['ISO 12800','ESP metering','Flash off']);
  const checkInfoLayout=async selector=>assert(await evaluate(`(()=>{
   const panel=document.querySelector('${selector} .info-panel');
   const heights=Array.from(panel.children,c=>c.getBoundingClientRect().height);
   return new Set(heights).size===1&&heights[0]<=27&&panel.offsetWidth<=312&&
-   (!panel.children[7].querySelector('svg')?panel.children[7].textContent==='—':panel.children[7].getAttribute('role')==='img');
+   [0,6,7].every(index=>{
+    const cell=panel.children[index],r=cell.getBoundingClientRect();
+    if(cell.textContent==='—')return true;
+    return cell.title&&cell.title===cell.getAttribute('aria-label')&&
+     document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===cell&&
+     (index===0||cell.querySelector('svg')&&cell.getAttribute('role')==='img');
+   });
  })()`));
  await checkInfoLayout('.card');
  const plotted=selector=>waitFor(`(()=>{const c=document.querySelector('${selector} .info-panel:not([hidden]) canvas');return c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v)})()`);

@@ -220,9 +220,23 @@ function captureFields({iso,aperture,seconds,bias,focalLength,program,metering,f
   ['Exposure compensation',bias!=null?(bias>=0?'+':'')+bias.toFixed(1)+' EV':null],
   ['Focal length',focalLength>0?decimal(focalLength)+' mm':null],
   ['Exposure program',[null,'M','P','A','S','Creative','Action','Portrait','Scenic','B'][program]],
-  ['Metering',[null,'Average','Center','Spot','Multi-spot','ESP','Partial'][metering]],
+  ['Metering',[null,'Average','Center-weighted average','Spot','Multi-spot','ESP','Partial'][metering]],
   ['Flash',flash==null?null:flash&32?'No flash':((flash&24)===24?'Auto flash':'Flash')+(flash&1?' on':' off')]
  ];
+}
+
+function meteringIcon(mode){
+ const dot='<circle cx="12" cy="10" r="2" fill="currentColor" stroke="none"/>';
+ const marks=[
+  null,
+  '<path d="M6 7h12M6 10h12M6 13h12"/>',
+  '<circle cx="12" cy="10" r="5"/>'+dot,
+  dot,
+  '<path d="M7 8h.1M17 12h.1" stroke-width="3" stroke-linecap="round"/>'+dot,
+  '<path d="M12 2v4m0 8v4M2 10h6m8 0h6"/><circle cx="12" cy="10" r="4"/>'+dot,
+  '<circle cx="12" cy="10" r="4"/>'
+ ];
+ return `<svg class="metering-icon" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="20" height="16" rx="2.5"/>${marks[mode]}</svg>`;
 }
 
 function flashIcon(flash){
@@ -268,11 +282,14 @@ function photoInfo(img,p){
   if(!showInfo)return;
   panel.replaceChildren(...captureFields(p.capture).map(([label,value])=>{
    const cell=el('span',value||'—');
-   if(label==='Flash'&&value){
+   if(value&&label==='Sensitivity')cell.title='ISO '+p.capture.iso;
+   if(value&&(label==='Metering'||label==='Flash')){
+    const metering=label==='Metering';
     cell.setAttribute('role','img');
-    cell.innerHTML=flashIcon(p.capture.flash);
+    cell.innerHTML=metering?meteringIcon(p.capture.metering):flashIcon(p.capture.flash);
+    cell.title=metering?value+' metering':value;
    }
-   cell.setAttribute('aria-label',label+': '+(value||'Unavailable'));
+   cell.setAttribute('aria-label',cell.title||label+': '+(value||'Unavailable'));
    return cell;
   }),histogram);
   drawHistogram(img,histogram);
