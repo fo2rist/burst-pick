@@ -137,8 +137,31 @@ try{
  await waitFor(`!gridZoom.has('perf-0')&&gridZoom.has('perf-1800')&&!perfOldImage.hasAttribute('src')&&!perfOldImage.isConnected&&!perfOldThumb.hasAttribute('src')`);assert(await evaluate(`gridMounts.size<24&&document.querySelectorAll('#cards img[src]').length<24&&document.querySelectorAll('.groupthumb[src]').length<30`));
  await evaluate(`gridCards.get('perf-0').scrollIntoView({block:'center'});document.querySelector('aside').scrollTop=0;`);await waitFor(`gridZoom.has('perf-0')&&document.querySelector('.card img')?.complete&&document.querySelector('.card img')?.naturalWidth>0`);assert.equal(await evaluate(`gridZoom.get('perf-0').state().scale`),perfSavedZoom);
  await evaluate(`selectPhoto(reviewPhotos()[1800]);gridCards.get('perf-1800').scrollIntoView({block:'center'})`);await key('Enter',13);await waitFor(`document.querySelector('#large').complete&&document.querySelector('#large').naturalWidth>0&&document.querySelector('.viewerthumb.current img').hasAttribute('src')`);assert(await evaluate(`gridMounts.size===0&&gridZoom.size===0&&document.querySelectorAll('.groupthumb[src]').length===0&&document.querySelectorAll('.viewerthumb').length===2400&&document.querySelectorAll('.viewerthumb img[src]').length<50&&document.querySelector('#viewerposition').textContent==='1801 / 2400'`));
+ const checkPreviews=async ids=>{
+  await waitFor(`viewerPreviews.size===${ids.length}&&[...viewerPreviews.values()].every(img=>img.complete&&img.naturalWidth&&img.src.endsWith('?large=1'))`);
+  assert.deepEqual(await evaluate(`[...viewerPreviews.keys()].sort()`),ids.map(i=>'perf-'+i).sort());
+ };
+ await checkPreviews([1796,1799,1801,1804]);
+ await evaluate(`window.warmNext=viewerPreviews.get('perf-1801');window.warmGroup=viewerPreviews.get('perf-1804');window.coldPrevious=viewerPreviews.get('perf-1799')`);
+ await key('ArrowRight',39);
+ assert(await evaluate(`$('large')===warmNext&&!coldPrevious.hasAttribute('src')`));
+ await checkPreviews([1796,1800,1802,1804]);
+ await key('ArrowDown',40);
+ assert(await evaluate(`$('large')===warmGroup`));
+ await key('ArrowUp',38);
+ await click('#viewerreviewmode');
+ await checkPreviews([1796,1801,1804]);
+ await click('#viewerreviewmode');
+ await checkPreviews([1796,1799,1801,1804]);
+ await evaluate(`window.oldPreviews=[...viewerPreviews.values()]`);
  await evaluate(`window.perfOldStripImage=document.querySelector('.viewerthumb.current img');document.querySelector('#viewerfilmstrip').scrollLeft=0`);await waitFor(`!perfOldStripImage.hasAttribute('src')&&document.querySelector('.viewerthumb img').hasAttribute('src')`);await click('.viewerthumb:last-child');await waitFor(`viewerPhoto.id==='perf-2399'&&document.querySelector('.viewerthumb.current img').hasAttribute('src')`);await key('ArrowLeft',37);assert(await evaluate(`viewerPhoto.id==='perf-2398'&&document.querySelector('#viewerposition').textContent==='2399 / 2400'`));
+ await checkPreviews([2392,2397,2399]);
+ assert(await evaluate(`oldPreviews.every(img=>!img.hasAttribute('src'))`));
+ await evaluate(`window.oldPreviews=[...viewerPreviews.values()]`);
  await fs.writeFile('.build/browser-continuous-large-view.png',Buffer.from((await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})).data,'base64'));await click('#closeviewer');await waitFor(`!document.querySelector('#large').hasAttribute('src')&&document.querySelectorAll('.viewerthumb').length===0&&gridZoom.has('perf-2398')`);
+ assert(await evaluate(`!viewerPreviews.size&&oldPreviews.every(img=>!img.hasAttribute('src'))`));
+ await evaluate(`delete window.oldPreviews;delete window.warmNext;delete window.warmGroup;delete window.coldPrevious`);
+ results.push('Viewer reuses preloaded photos and group covers, updates destinations on mode changes and releases previews on jumps and close');
  assert(perfRequests.length<200,'Only a viewport-sized image set should be requested across large jumps: '+perfRequests.length);assert(perfRender<3000,'Large metadata list should render responsively: '+perfRender+'ms');
  // Reopen on a distant, non-cover photo. Its row and grid card must both be visible.
  await evaluate(`api=(path,body)=>path==='state'?new Promise(resolve=>window.finishReload=resolve):originalApi(path,body);
