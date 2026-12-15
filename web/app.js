@@ -190,7 +190,26 @@ function advancePreview(p){const gs=visible(),g=current();if(!g)return;const n=g
 async function markGroupAndAdvance(decision){const g=current(),nextID=visible()[index+1]?.id;if(g&&await applyDecisions(g.photos,decision)){const target=visible().findIndex(group=>group.id===nextID);if(target>=0&&current()?.id!==nextID)navigateGroup(target-index);}}
 async function markCurrent(decision,advance){const p=$('viewer').open?viewerPhoto:current()?.photos.find(p=>p.id===activePhotoID);if(p&&await setDecision(p,decision)&&advance)advancePreview(p);}
 function restoreAnalysis(){analyses.clear();photoGroups.clear();for(const g of state.groups)for(const p of g.photos){photoGroups.set(p.id,g);if(p.analysis)analyses.set(p.id,p.analysis);}}
-async function refresh(){state=await api('state');restoreAnalysis();render();}
+function reconcilePhotos(next){
+ // Group IDs and positions can both change when photos disappear.
+ const order=visible().flatMap(g=>g.photos.map(p=>p.id)),at=order.indexOf(activePhotoID);
+ state=next;restoreAnalysis();
+ const groups=visible(),positions=new Map();
+ groups.forEach((g,i)=>{for(const p of g.photos)positions.set(p.id,i);});
+ if(at>=0){
+  for(let distance=0;distance<order.length;distance++){
+   const after=order[at+distance],before=order[at-distance];
+   const id=positions.has(after)?after:before;
+   if(positions.has(id)){index=positions.get(id);activePhotoID=id;return;}
+  }
+ }
+ activePhotoID=null; // render selects the first photo if only new groups remain.
+}
+function renderAfterChange(reveal=true){
+ render();
+ if(reveal&&!$('viewer').open)gridCards.get(activePhotoID)?.scrollIntoView({block:'nearest'});
+}
+async function refresh(){reconcilePhotos(await api('state'));}
 async function analyze(){
  const g=current();if(g)await analyzeGroups([g],false);
 }
@@ -249,17 +268,21 @@ $('all').onclick=()=>setMode('all');$('bursts').onclick=()=>setMode('bursts');
 $('prev').onclick=()=>navigateGroup(-1);$('next').onclick=()=>navigateGroup(1);$('analyze').onclick=analyze;
 $('analyzeall').onclick=()=>{if(analyzing){analysisRun++;stopping=true;renderProgress();}else analyzeGroups(state.groups,true);};
 $('suggest').onclick=async()=>{const p=current()&&winner(current());if(p)await setDecision(p,'keep');};$('keepall').onclick=()=>current()&&applyDecisions(current().photos,'keep');$('markall').onclick=()=>current()&&applyDecisions(current().photos,'delete');
-async function deleteMarked(photos,confirm=false){if(busy||confirmationPending)return;let rejected=photos.filter(p=>p.decision==='delete');if(!rejected.length)return;if(confirm){if(!await confirmAction(rejected))return;const ids=new Set(rejected.map(p=>p.id));rejected=state.groups.flatMap(g=>g.photos).filter(p=>ids.has(p.id)&&p.decision==='delete');if(!rejected.length)return;}setBusy(true);render();try{const r=await api('trash',{ids:rejected.map(p=>p.id)});await refresh();message(`Moved ${r.moved} files to macOS Trash.`);}catch(e){message(e.message,true);}finally{setBusy(false);render();}}
+async function deleteMarked(photos,confirm=false){if(busy||confirmationPending)return;let rejected=photos.filter(p=>p.decision==='delete');if(!rejected.length)return;if(confirm){if(!await confirmAction(rejected))return;const ids=new Set(rejected.map(p=>p.id));rejected=state.groups.flatMap(g=>g.photos).filter(p=>ids.has(p.id)&&p.decision==='delete');if(!rejected.length)return;}setBusy(true);render();try{const r=await api('trash',{ids:rejected.map(p=>p.id)});await refresh();message(`Moved ${r.moved} files to macOS Trash.`);}catch(e){message(e.message,true);}finally{setBusy(false);renderAfterChange();}}
 async function trashFocused(){
  if(busy||confirmationPending)return;
  const p=$('viewer').open?viewerPhoto:current()?.photos.find(p=>p.id===activePhotoID);if(!p)return;
- const viewing=$('viewer').open,photos=visible().flatMap(g=>g.photos),position=photos.findIndex(photo=>photo.id===p.id),nextID=photos[position+1]?.id||photos[position-1]?.id;let replacement;
  setBusy(true);render();
- try{state=(await api('decision',{id:p.id,decision:'delete'})).state;const result=await api('trash',{ids:[p.id]});state=await api('state');restoreAnalysis();const gs=visible(),nextGroup=gs.findIndex(g=>g.photos.some(photo=>photo.id===nextID));index=nextGroup<0?Math.max(0,Math.min(index,gs.length-1)):nextGroup;replacement=gs[index]?.photos.find(photo=>photo.id===nextID)||gs[index]?.photos[0];activePhotoID=replacement?.id||null;if(viewing&&!replacement){$('viewer').close();viewerZoom?.destroy();viewerPhoto=null;}message(`Moved ${result.moved} files to macOS Trash.`);}catch(e){await refresh().catch(()=>{});message(e.message,true);}finally{setBusy(false);render();if(viewing&&replacement)openViewer(replacement,true);}
+ try{
+  await api('decision',{id:p.id,decision:'delete'});
+  const result=await api('trash',{ids:[p.id]});
+  await refresh();message(`Moved ${result.moved} files to macOS Trash.`);
+ }catch(e){await refresh().catch(()=>{});message(e.message,true);}
+ finally{setBusy(false);renderAfterChange();}
 }
 $('delete').onclick=()=>current()&&deleteMarked(current().photos);
 $('deleteselected').onclick=()=>deleteMarked(state.groups.flatMap(g=>g.photos),true);
-$('undo').onclick=async()=>{if(busy)return;setBusy(true);render();try{await api('restore',{});await refresh();message('Restored the last deleted batch.');}catch(e){message(e.message,true);}finally{setBusy(false);render();}};
+$('undo').onclick=async()=>{if(busy)return;setBusy(true);render();try{await api('restore',{});await refresh();message('Restored the last deleted batch.');}catch(e){message(e.message,true);}finally{setBusy(false);renderAfterChange();}};
 function revealViewerThumbnail(){const strip=$('viewerfilmstrip'),button=strip.querySelector('.viewerthumb.current');if(!button||!strip.clientWidth)return;const left=button.offsetLeft,right=left+button.offsetWidth;if(left<strip.scrollLeft+3)strip.scrollLeft=Math.max(0,left-3);else if(right>strip.scrollLeft+strip.clientWidth-3)strip.scrollLeft=right-strip.clientWidth+3;}
 let filmstripState=null,filmstripBusy=null,filmstripButtons=new Map(),filmstripActive=null;
 function renderViewerFilmstrip(){const g=current();if(!g||!viewerPhoto)return;const photos=reviewPhotos(),groups=continuous?visible():[g],track=$('viewerfilmstriptrack'),key=String(continuous)+groups.map(g=>g.photos.map(p=>p.id).join(',')).join('|');if(track.dataset.photos!==key){track.dataset.photos=key;filmstripImages.clear();track.replaceChildren(...groups.flatMap((group,i)=>[...(i?[el('span',undefined,'filmstripseparator')]:[]),...group.photos.map(p=>{const button=el('button',undefined,'viewerthumb');button.type='button';button.dataset.id=p.id;const img=el('img');filmstripImages.observe(img,'/api/preview/'+p.id+'?thumb=1');img.alt='';img.width=32;img.height=32;img.decoding='async';img.draggable=false;img.onerror=()=>img.style.visibility='hidden';button.append(img,el('span',undefined,'thumb-decision-dot'));button.onclick=()=>{const photo=reviewPhotos().find(photo=>photo.id===p.id);if(photo&&!busy)openViewer(photo,true);};return button;})]));$('viewerfilmstrip').scrollLeft=0;filmstripState=null;filmstripButtons=new Map(Array.from(track.children,b=>[b.dataset.id,b]));}
@@ -281,5 +304,11 @@ document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].include
 
 // A lightweight revision check fetches photos only after a filesystem rescan.
 let checkingFolder=false;
-async function checkFolderChanges(){if(checkingFolder||busy||loadingFolder||confirmationPending||$('settings').open||!state.folder)return;checkingFolder=true;try{const change=await api('changes');if(busy||loadingFolder||confirmationPending||change.scanning||change.folder!==state.folder||change.revision===state.revision)return;const next=await api('state');if(busy||loadingFolder||confirmationPending||next.scanning||next.folder!==state.folder||next.revision===state.revision)return;const active=activePhotoID,oldGroup=current()?.id,oldPhotoIndex=current()?.photos.findIndex(p=>p.id===active)??0,viewing=$('viewer').open;state=next;restoreAnalysis();const gs=visible();let target=gs.findIndex(g=>g.photos.some(p=>p.id===active));if(target<0)target=gs.findIndex(g=>g.id===oldGroup);index=target<0?Math.max(0,Math.min(index,gs.length-1)):target;const g=gs[index],photo=g?.photos.find(p=>p.id===active)||g?.photos[Math.max(0,Math.min(oldPhotoIndex,g.photos.length-1))];activePhotoID=photo?.id||null;if(viewing&&!photo){$('viewer').close();viewerZoom?.destroy();viewerPhoto=null;}render();if(viewing&&photo)openViewer(photo,true);}catch{}finally{checkingFolder=false;}}
+async function checkFolderChanges(){if(checkingFolder||busy||loadingFolder||confirmationPending||$('settings').open||!state.folder)return;checkingFolder=true;try{const change=await api('changes');if(busy||loadingFolder||confirmationPending||change.scanning||change.folder!==state.folder||change.revision===state.revision)return;const next=await api('state');if(busy||loadingFolder||confirmationPending||next.scanning||next.folder!==state.folder||next.revision===state.revision)return;
+ const rect=gridCards.get(activePhotoID)?.getBoundingClientRect();
+ const previousID=viewerPhoto?.id;
+ reconcilePhotos(next);
+ renderAfterChange(rect?.bottom>0&&rect.top<innerHeight);
+ if($('viewer').open&&viewerPhoto.id===previousID)openViewer(viewerPhoto,true);
+}catch{}finally{checkingFolder=false;}}
 setInterval(checkFolderChanges,800);
