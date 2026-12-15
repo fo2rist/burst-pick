@@ -213,15 +213,22 @@ function captureFields({iso,aperture,seconds,bias,focalLength,program,metering,f
  const decimal=n=>Number(n.toFixed(1));
  const shutter=seconds>=0.3?Number(seconds.toFixed(2))+' s':'1/'+Math.round(1/seconds)+' s';
  return [
-  ['Sensitivity',iso>0?'ISO '+(iso>=10000?decimal(iso/1000)+'k':iso):null],
+  ['Sensitivity',iso>0?'ISO '+(iso>=10000?Math.floor(iso/1000)+'k':iso):null],
   ['Aperture',aperture>0?'ƒ/'+decimal(aperture):null],
   ['Shutter speed',seconds>0?shutter:null],
   ['Exposure compensation',bias!=null?(bias>=0?'+':'')+bias.toFixed(1)+' EV':null],
   ['Focal length',focalLength>0?decimal(focalLength)+' mm':null],
   ['Exposure program',[null,'M','P','A','S','Creative','Action','Portrait','Scenic','B'][program]],
   ['Metering',[null,'Average','Center','Spot','Multi-spot','ESP','Partial'][metering]],
-  ['Flash',flash==null?null:flash&1?'Flash on':flash&32?'No flash':'Flash off']
+  ['Flash',flash==null?null:flash&32?'No flash':((flash&24)===24?'Auto flash':'Flash')+(flash&1?' on':' off')]
  ];
+}
+
+function flashIcon(flash){
+ const auto=(flash&24)===24;
+ const bolt=flash&1?'M11 2H17L13 10H19L8 22L11 14H5Z':'M9 8L5 14H11L8 22L13 16M11 5L12 2H18L14 10H18L16 12M3 3L21 21';
+ const mark=auto?'<path d="M17 8L19.5 2L22 8M18 6H21"/>':'';
+ return `<svg class="flash-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${bolt}" transform="${auto?'translate(-2 1) scale(.9)':''}"/>${mark}</svg>`;
 }
 
 // Sample the whole preview, independently of zoom and pan.
@@ -260,6 +267,10 @@ function photoInfo(img,p){
   if(!showInfo)return;
   panel.replaceChildren(...captureFields(p.capture).map(([label,value])=>{
    const cell=el('span',value||'—');
+   if(label==='Flash'&&value){
+    cell.setAttribute('role','img');
+    cell.innerHTML=flashIcon(p.capture.flash);
+   }
    cell.setAttribute('aria-label',label+': '+(value||'Unavailable'));
    return cell;
   }),histogram);

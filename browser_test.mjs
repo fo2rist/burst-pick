@@ -64,10 +64,20 @@ try{
  assert.deepEqual(await infoPosition(),closedPosition);
  assert(await evaluate(`!$('viewer').open && [...document.querySelectorAll('.card .info-panel')].every(panel=>!panel.hidden&&panel.children.length===9)`));
  assert(await evaluate(`captureFields({iso:200,aperture:2.8,seconds:1/250,bias:0,focalLength:40,program:4,metering:5,flash:8}).map(f=>f[1]).join('|')==='ISO 200|ƒ/2.8|1/250 s|+0.0 EV|40 mm|S|ESP|Flash off'`));
+ assert.equal(await evaluate(`captureFields({iso:12800})[0][1]`),'ISO 12k');
+ const checkInfoLayout=async selector=>assert(await evaluate(`(()=>{
+  const panel=document.querySelector('${selector} .info-panel');
+  const heights=Array.from(panel.children,c=>c.getBoundingClientRect().height);
+  return new Set(heights).size===1&&heights[0]<=27&&panel.offsetWidth<=312&&
+   (!panel.children[7].querySelector('svg')?panel.children[7].textContent==='—':panel.children[7].getAttribute('role')==='img');
+ })()`));
+ await checkInfoLayout('.card');
  const plotted=selector=>waitFor(`(()=>{const c=document.querySelector('${selector} .info-panel:not([hidden]) canvas');return c&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v)})()`);
  await plotted('.card');
  await fs.writeFile('.build/browser-info.png',Buffer.from((await call('Page.captureScreenshot',{format:'png'})).data,'base64'));
  await click('.card .gridviewport');await plotted('#viewer');
+ await checkInfoLayout('#viewer');
+ await fs.writeFile('.build/browser-info-viewer.png',Buffer.from((await call('Page.captureScreenshot',{format:'png'})).data,'base64'));
  const firstInfoPhoto=await evaluate('viewerPhoto.id');
  await key('ArrowRight',39);await plotted('#viewer');
  assert.notEqual(await evaluate('viewerPhoto.id'),firstInfoPhoto);
