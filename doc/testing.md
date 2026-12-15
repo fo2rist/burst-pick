@@ -43,6 +43,6 @@ The harness covers the shared Continuous review icon in both headers, cross-burs
 
 A 2,400-photo metadata fixture with CDP-served JPEG previews checks bounded mounted card/thumbnail sources, unloading on long scroll jumps and when opening the viewer, zoom restoration, distant viewer navigation, and large-image/filmstrip release on close. It isolates browser resource retention from native scan time; the real-fixture checks still exercise native scanning, preview rendering, decisions and watcher refreshes.
 
-Artifacts under `.build/`: `browser-test-results.json`, `browser-real-folder.png`, `browser-full-view.png`, `browser-continuous-view.png`, `browser-continuous-large-view.png`, `browser-trash-grid.png`, and `grouping-calibration.json`. Inspect relevant screenshots for visual changes. Do not count only existence of an image as proof that its content/zoom is correct.
+Artifacts under `.build/`: `browser-test-results.json`, `browser-real-folder.png`, `browser-full-view.png`, `browser-continuous-view.png`, `browser-continuous-large-view.png`, `browser-trash-grid.png`, `browser-trash-list.png`, and `grouping-calibration.json`. Inspect relevant screenshots for visual changes. Do not count only existence of an image as proof that its content/zoom is correct.
 
 Latest implemented changes passed race-enabled Go tests, vet, and the full headless browser regression, including sidecars and group command shortcuts. Rerun only checks justified by the next change; do not treat this statement as fresh validation after edits.
