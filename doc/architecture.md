@@ -28,6 +28,8 @@ The watcher starts in `main`, follows the current successfully scanned folder, a
 
 ## Frontend contracts
 
+- Review position belongs to the folder. The browser serializes selection writes to `/api/selection` and skips superseded requests. On open, resolve the saved filename against the completed scan and active filters, then reveal the selected card and its sidebar row. If unavailable, show the first visible photo without overwriting the saved position until review resumes. Sidebar rows are reused across redraws. Scroll the sidebar independently when the current row changes or moves.
+
 - `decisionSelector` is shared by grid and viewer. `fillScore` is shared by the grid footer and viewer detail line; `updateScores` refreshes both as analysis arrives.
 - Grid headers: filename / centered selector / file type and zoom controls. Footer: one focus/subject line, same score colors. Card height accounts for controls and a 38px bottom allowance. Fitted images pass wheel scrolling to the page; zoomed images pan internally.
 - Viewer fills the viewport; one compact header includes filename, score/subject, a scrollable burst strip, navigation, zoom/Fit, selector and close. Thumbnails have green/red decision dots and a neutral active outline.

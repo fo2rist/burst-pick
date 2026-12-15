@@ -131,7 +131,7 @@ func (a *App) scan(folder string, gap float64) error {
 		a.mu.Lock()
 		a.photos = photos
 		a.records = saved.Photos
-		a.state = State{Folder: folder, Gap: gap, AdjacentGap: adjacent, Groups: groupsFor(photos, gap, adjacent), FileCount: count, Warnings: warnings, TrashCount: trashCount(folder), Scanning: true, ScanRead: processed, ScanTotal: len(paths)}
+		a.state = State{Folder: folder, SelectedPhoto: saved.SelectedPhoto, Gap: gap, AdjacentGap: adjacent, Groups: groupsFor(photos, gap, adjacent), FileCount: count, Warnings: warnings, TrashCount: trashCount(folder), Scanning: true, ScanRead: processed, ScanTotal: len(paths)}
 		a.mu.Unlock()
 	}
 	publish()
@@ -189,7 +189,7 @@ func (a *App) scan(folder string, gap float64) error {
 	a.records = saved.Photos
 	a.photos = photos
 	a.revision++
-	a.state = State{Revision: a.revision, Folder: folder, Gap: gap, AdjacentGap: adjacent, Groups: groupsFor(photos, gap, adjacent), FileCount: len(paths), Warnings: warnings, TrashCount: trashCount(folder), ScanRead: len(paths), ScanTotal: len(paths)}
+	a.state = State{Revision: a.revision, Folder: folder, SelectedPhoto: saved.SelectedPhoto, Gap: gap, AdjacentGap: adjacent, Groups: groupsFor(photos, gap, adjacent), FileCount: len(paths), Warnings: warnings, TrashCount: trashCount(folder), ScanRead: len(paths), ScanTotal: len(paths)}
 	committed = true
 	return nil
 }

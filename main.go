@@ -58,17 +58,18 @@ type Group struct {
 	Burst  bool     `json:"burst"`
 }
 type State struct {
-	Revision    uint64   `json:"revision"`
-	Folder      string   `json:"folder"`
-	Gap         float64  `json:"gap"`
-	AdjacentGap float64  `json:"adjacentGap"`
-	Groups      []Group  `json:"groups"`
-	FileCount   int      `json:"fileCount"`
-	Warnings    []string `json:"warnings"`
-	TrashCount  int      `json:"trashCount"`
-	Scanning    bool     `json:"scanning"`
-	ScanRead    int      `json:"scanRead"`
-	ScanTotal   int      `json:"scanTotal"`
+	SelectedPhoto string   `json:"selectedPhoto,omitempty"`
+	Revision      uint64   `json:"revision"`
+	Folder        string   `json:"folder"`
+	Gap           float64  `json:"gap"`
+	AdjacentGap   float64  `json:"adjacentGap"`
+	Groups        []Group  `json:"groups"`
+	FileCount     int      `json:"fileCount"`
+	Warnings      []string `json:"warnings"`
+	TrashCount    int      `json:"trashCount"`
+	Scanning      bool     `json:"scanning"`
+	ScanRead      int      `json:"scanRead"`
+	ScanTotal     int      `json:"scanTotal"`
 }
 type App struct {
 	revision                      uint64
@@ -525,6 +526,30 @@ func (a *App) handler() http.Handler {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		respond(w, a.state)
+	})
+	mux.HandleFunc("POST /api/selection", func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ Folder, ID string }
+		if !decode(w, r, &q) {
+			return
+		}
+		a.op.Lock()
+		defer a.op.Unlock()
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		photo := a.photos[q.ID]
+		if q.Folder != a.state.Folder || photo == nil {
+			fail(w, errors.New("selection no longer belongs to the open folder"))
+			return
+		}
+		if previous := a.state.SelectedPhoto; previous != photo.Name {
+			a.state.SelectedPhoto = photo.Name
+			if err := a.save(); err != nil {
+				a.state.SelectedPhoto = previous
+				fail(w, err)
+				return
+			}
+		}
+		respond(w, struct{}{})
 	})
 	mux.HandleFunc("POST /api/decision", func(w http.ResponseWriter, r *http.Request) {
 		var q struct {

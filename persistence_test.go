@@ -227,3 +227,35 @@ func TestGroupingSettingsMigration(t *testing.T) {
 		}
 	}
 }
+
+func TestSelectionPerFolder(t *testing.T) {
+	a, dir := decisionFixture(t)
+	p := a.state.Groups[0].Photos[1]
+	selectPhoto := func(folder, id string) int {
+		t.Helper()
+		b, _ := json.Marshal(map[string]string{"folder": folder, "id": id})
+		return request(a, "POST", "/api/selection", string(b), a.token, "", "127.0.0.1:8765").Code
+	}
+	if selectPhoto(dir, p.ID) != 200 || a.state.SelectedPhoto != p.Name {
+		t.Fatal("selection was not saved")
+	}
+	choose(t, a, p.ID, "keep")
+	other := t.TempDir()
+	makeJPEG(t, filepath.Join(other, p.Name), "2026:12:12 15:00:00", false)
+	if err := a.scan(other, 1); err != nil {
+		t.Fatal(err)
+	}
+	if a.state.SelectedPhoto != "" || selectPhoto(dir, a.state.Groups[0].Photos[0].ID) == 200 || selectPhoto(other, p.ID) == 200 {
+		t.Fatal("stale selection crossed folders")
+	}
+	if _, err := os.Stat(filepath.Join(other, ".burstpick-state.json")); !os.IsNotExist(err) {
+		t.Fatal("unexpected write to new folder", err)
+	}
+	next := restart(t, a)
+	if err := next.scan(dir, 1); err != nil {
+		t.Fatal(err)
+	}
+	if next.state.SelectedPhoto != p.Name || next.photos[p.ID].Decision != "keep" {
+		t.Fatal("restart lost selection or decision")
+	}
+}

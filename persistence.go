@@ -50,8 +50,9 @@ type PhotoRecord struct {
 	Source          stamp     `json:"source"`
 }
 type FolderState struct {
-	Version int                    `json:"version"`
-	Photos  map[string]PhotoRecord `json:"photos"`
+	SelectedPhoto string                 `json:"selectedPhoto,omitempty"`
+	Version       int                    `json:"version"`
+	Photos        map[string]PhotoRecord `json:"photos"`
 }
 
 func validSettings(s Settings) bool {
@@ -227,7 +228,7 @@ func (a *App) save() error {
 	for _, p := range a.photos {
 		records[p.Name] = PhotoRecord{Decision: p.Decision, Analysis: p.Analysis, AnalysisRegion: p.AnalysisRegion, AnalysisVersion: analysisVersion, Source: p.stamps[p.Name]}
 	}
-	if err := writeJSON(filepath.Join(a.state.Folder, ".burstpick-state.json"), FolderState{Version: stateVersion, Photos: records}, false); err != nil {
+	if err := writeJSON(filepath.Join(a.state.Folder, ".burstpick-state.json"), FolderState{Version: stateVersion, SelectedPhoto: a.state.SelectedPhoto, Photos: records}, false); err != nil {
 		return err
 	}
 	a.records = records

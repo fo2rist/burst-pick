@@ -10,7 +10,7 @@ Double-click `burstpick`, or run:
 ~/Develop/burstpick/burstpick
 ```
 
-Click **Open folder** to choose a folder. BurstPick remembers your settings and last folder on the next launch. Only that folder's top level is scanned. Added or removed images update the grid and sidebar automatically.
+Click **Open folder** to choose a folder. BurstPick remembers your settings and last folder on the next launch. Reopening a folder selects the last photo you reviewed and its burst. If that photo is missing or filtered out, review starts at the first visible group. Only that folder's top level is scanned. Added or removed images update the grid and sidebar automatically.
 
 Optional command-line options:
 
