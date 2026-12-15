@@ -42,8 +42,12 @@ Click a photo or press Enter to open the full-window viewer. Pinch to zoom, drag
 | Cmd+Backspace | Immediately move the focused photo and its companions to Trash |
 | Enter | Open the focused grid photo |
 | I | Show or hide image info in the grid and viewer |
+| F | Show or hide the analyzed focus area in the viewer |
 | 0 | Fit the focused photo |
+| / | Show or hide keyboard shortcuts |
 | Esc | Close the viewer or dialog |
+
+The focus area starts hidden each time you open the viewer. Press **F** once to show it as you browse. If analysis is still running, the box appears when the result is ready.
 
 Command shortcuts leave normal text editing alone. Holding a destructive command does not repeatedly delete photos. At the last group, group-marking shortcuts stay there after applying the decision.
 

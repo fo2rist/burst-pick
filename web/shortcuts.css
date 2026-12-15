@@ -1,0 +1,8 @@
+#shortcuts{width:600px;max-height:92vh;overflow:auto}
+#shortcuts form{display:flex;align-items:center;justify-content:space-between}
+#shortcuts h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--green);border-bottom:1px solid var(--line);margin:18px 0 10px;padding-bottom:6px}
+#shortcuts dl{display:grid;grid-template-columns:minmax(180px,max-content) 1fr;align-items:center;gap:8px 20px;margin:0;font-size:13px}
+#shortcuts dt{color:var(--muted)}
+#shortcuts dd{margin:0}
+#shortcuts kbd{display:inline-block;min-width:24px;padding:3px 5px;text-align:center;font:500 12px system-ui;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:5px}
+@media(max-width:480px){#shortcuts{padding:14px}#shortcuts dl{grid-template-columns:max-content 1fr;gap:10px;font-size:12px}}
