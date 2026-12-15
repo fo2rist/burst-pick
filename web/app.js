@@ -143,6 +143,7 @@ function highlightGroup(force=false){
  else if(rect.bottom>bounds.bottom)sidebar.scrollTop+=rect.bottom-bounds.bottom;
 }
 function renderGroups(gs){
+ $('groupcount').textContent=gs.length;
  const parent=$('groups');
  const previous=new Map();
  for(const button of parent.children)previous.set(button.dataset.cover,button);
@@ -170,27 +171,19 @@ function renderGroups(gs){
 }
 function renderCards(photos){
  const cards=photos.map((p,i)=>{
-  let card=gridCards.get(p.id);
-  if(!card){
-   card=el('article',undefined,'card');card.dataset.id=p.id;card.dataset.ratio=p.width&&p.height?p.width/p.height:4/3;
-   card.setAttribute('aria-label',p.name);gridCards.set(p.id,card);
-   if(!continuous)fillCard(card,p,i);
-  }else if(gridMounts.has(card)){
-   card.querySelector('.number').textContent=i<9?String(i+1):'';
-   for(const button of card.querySelectorAll('.decision button'))button.disabled=busy;
-   const best=groupWinners.get(photoGroup(p)?.id);
-   fillScore(card.querySelector('.focusline'),p,best);setSuggestedStar(card.querySelector('.filename'),best?.id===p.id);
-  }
+  const card=el('article',undefined,'card');card.dataset.id=p.id;card.dataset.ratio=p.width&&p.height?p.width/p.height:4/3;
+  card.setAttribute('aria-label',p.name);gridCards.set(p.id,card);
+  if(!continuous)fillCard(card,p,i);
   card.dataset.position=i;card.classList.toggle('kept',p.decision==='keep');
   card.classList.toggle('currentphoto',p.id===activePhotoID);card.setAttribute('aria-current',String(p.id===activePhotoID));
   return card;
  });
- syncChildren($('cards'),cards,card=>{unloadCard(card);gridCards.delete(card.dataset.id);});
+ $('cards').replaceChildren(...cards);
 }
-function render(progressive=false){
- if(!progressive)clearGrid();
+function render(){
+ clearGrid();
  refreshWinners();filmstripState=null;
- const gs=visible();index=Math.max(0,Math.min(index,gs.length-1));const g=current();
+ const gs=visible();index=Math.max(0,Math.min(index,gs.length-1));const g=loadingFolder?null:gs[index];
  if(g&&!g.photos.some(p=>p.id===activePhotoID))activePhotoID=g.photos[0].id;
  if(state.folder)sessionStorage.setItem('burstpick-view',JSON.stringify({hideComplete,continuous}));
  renderReviewMode();
@@ -198,10 +191,15 @@ function render(progressive=false){
  $('hidecomplete').disabled=busy;$('hidecomplete').classList.toggle('active',hideComplete);$('hidecomplete').setAttribute('aria-pressed',String(hideComplete));$('hidecomplete').title=$('hidecomplete').ariaLabel=hideComplete?'Show completed groups':'Hide completed groups (only Keep photos left)';
  $('summary').textContent=loadingFolder?'Loading':state.folder?`${state.fileCount} files · ${state.groups.reduce((n,g)=>n+g.photos.length,0)} photos · ${state.groups.filter(g=>g.burst).length} bursts`:'ORF · Ricoh DNG / PEF · JPEG + more';
  const shownFolder=loadingFolder||state.folder;$('folderlocation').textContent=shownFolder?shownFolder.split('/').filter(Boolean).pop()||shownFolder:'No folder open';$('folderlocation').title=shownFolder;document.querySelector('.folderinfo').classList.toggle('loading',!!loadingFolder);
- $('groupcount').textContent=gs.length;$('undo').disabled=busy||!state.trashCount;
+ $('undo').disabled=busy||!state.trashCount;
  renderProgress();const marked=state.groups.flatMap(g=>g.photos).filter(p=>p.decision==='delete').length;$('selectedcount').textContent=marked;$('deleteselected').setAttribute('aria-label',`Move ${marked} selected photos to macOS Trash`);$('deleteselected').disabled=busy||!marked;
  $('warnings').replaceChildren(...(state.warnings||[]).map(t=>el('div',t)));
  renderGroups(gs);
+ if(loadingFolder){
+  activePhotoID=null;
+  $('welcome').hidden=$('review').hidden=true;
+  return;
+ }
  renderCards(g?reviewPhotos():[]);
  $('welcome').hidden=!!g;$('review').hidden=!g;
  if(!g){if($('viewer').open){$('viewer').close();viewerZoom?.destroy();viewerPhoto=null;}activePhotoID=null;$('welcome').querySelector('h2').textContent=state.folder?(hideComplete?'No incomplete groups to review':mode==='bursts'?'No bursts to review':'No photos in this folder'):'A whole shoot. A few great frames.';return;}
@@ -378,8 +376,57 @@ function confirmAction(photos){
  });
 }
 function acceptFolder(next){analysisRun++;state=next;restoreAnalysis();restoreSelection();photoZoom.clear();$('analysisstatus').textContent='';setProgress(0,0);message(state.fileCount?'':'No supported photos found at the top level of this folder.');}
-async function loadFolder(folder){if(busy)return;const previous=state,previousIndex=index,previousActive=activePhotoID;loadingFolder=folder;state={...state,folder,groups:[],fileCount:0,scanRead:0,scanning:true};index=0;restoreAnalysis();setBusy(true);message();render();let finished=false,polling=false;const poll=async()=>{if(finished||polling)return;polling=true;try{const partial=await api('state');if(!finished&&partial.scanning&&(partial.scanRead!==state.scanRead||partial.fileCount!==state.fileCount)){state=partial;restoreAnalysis();render(true);}}catch{}finally{polling=false;}};const timer=setInterval(poll,90);try{await selectionSave;const complete=await api('scan',{folder,gap:settings.gap});finished=true;acceptFolder(complete);}catch(e){finished=true;state=previous;index=previousIndex;activePhotoID=previousActive;restoreAnalysis();message(e.message,true);}finally{finished=true;clearInterval(timer);loadingFolder=null;setBusy(false);render(state!==previous);highlightGroup(true);revealPhoto();}}
-$('scan').onclick=async()=>{if(busy)return;const previous={text:$('message').textContent,error:$('message').classList.contains('error')};setBusy(true);render();try{const result=await api('choose-folder',{});if(result.cancelled){message(previous.text,previous.error);}else{setBusy(false);await loadFolder(result.folder);}}catch(e){message(e.message,true);}finally{setBusy(false);render();}};
+// Partial groups may move or merge. Only the sidebar can use them before selection is resolved.
+function showScanProgress(partial){
+ if(!partial.scanning||(partial.scanRead===state.scanRead&&partial.fileCount===state.fileCount))return;
+ state=partial;
+ renderGroups(visible());
+}
+async function loadFolder(folder,ongoing=null){
+ if(busy)return;
+ const previous=state,previousIndex=index,previousActive=activePhotoID;
+ loadingFolder=folder;
+ state={...state,folder,groups:[],fileCount:0,scanRead:0,scanning:true};
+ index=0;restoreAnalysis();setBusy(true);message();render();
+ let finished=false,polling=false,timer;
+ const poll=async()=>{
+  if(polling)return;
+  polling=true;
+  try{const partial=await api('state');if(!finished)showScanProgress(partial);}
+  catch{}finally{polling=false;}
+ };
+ try{
+  if(ongoing){
+   // A reload can reconnect to a scan already running in the app.
+   while(ongoing.scanning){
+    showScanProgress(ongoing);
+    await new Promise(resolve=>setTimeout(resolve,90));
+    ongoing=await api('state');
+   }
+   acceptFolder(ongoing);
+  }else{
+   await selectionSave;
+   timer=setInterval(poll,90);
+   acceptFolder(await api('scan',{folder,gap:settings.gap}));
+  }
+ }catch(e){
+  state=previous;index=previousIndex;activePhotoID=previousActive;restoreAnalysis();message(e.message,true);
+ }finally{
+  finished=true;clearInterval(timer);loadingFolder=null;setBusy(false);
+  render();highlightGroup(true);revealPhoto();
+ }
+}
+$('scan').onclick=async()=>{
+ if(busy)return;
+ const previous={text:$('message').textContent,error:$('message').classList.contains('error')};
+ setBusy(true);render();
+ try{
+  const result=await api('choose-folder',{});
+  if(!result.cancelled){setBusy(false);return loadFolder(result.folder);}
+  message(previous.text,previous.error);
+ }catch(e){message(e.message,true);}
+ setBusy(false);render();
+};
 $('settingsbutton').onclick=()=>{if(busy)return;$('gap').value=settings.gap;$('adjacentgap').value=settings.adjacentGap;$('auto').checked=settings.auto;$('autoreject').checked=settings.autoReject;$('settingserror').hidden=true;$('settings').showModal();};
 $('cancelsettings').onclick=()=>$('settings').close();
 $('settings').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
@@ -430,7 +477,7 @@ document.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].include
   e.preventDefault();if(!e.repeat)toggleInfo();return;
  }
  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='Enter'&&!$('viewer').open){const p=current()?.photos.find(p=>p.id===activePhotoID);if(p){e.preventDefault();openViewer(p);}return;}if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='0'){e.preventDefault();if($('viewer').open)viewerZoom?.reset();else gridZoom.get(activePhotoID)?.reset();return;}if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&['x','u','c'].includes(e.key.toLowerCase())){e.preventDefault();markCurrent(({x:'delete',u:'undecided',c:'keep'})[e.key.toLowerCase()],e.shiftKey);return;}if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const delta=e.key==='ArrowLeft'?-1:1;if(e.shiftKey)navigateGroup(delta);else navigatePhoto(delta);return;}if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();navigateGroup(e.key==='ArrowUp'?-1:1);return;}});
-(async()=>{try{const saved=JSON.parse(sessionStorage.getItem('burstpick-view')||'null');const config=await api('config');settings=config.settings;mode=settings.mode;hideComplete=saved?.hideComplete===true;continuous=saved?.continuous===true;state=await api('state');restoreAnalysis();if(state.folder){settings.gap=state.gap;restoreSelection();render();revealPhoto();}else{render();if(config.initialFolder)await loadFolder(config.initialFolder);}}catch(e){message(e.message,true);}})();
+(async()=>{try{const saved=JSON.parse(sessionStorage.getItem('burstpick-view')||'null');const config=await api('config');settings=config.settings;mode=settings.mode;hideComplete=saved?.hideComplete===true;continuous=saved?.continuous===true;const initial=await api('state');if(initial.scanning)return await loadFolder(initial.folder,initial);state=initial;restoreAnalysis();if(state.folder){settings.gap=state.gap;restoreSelection();render();revealPhoto();}else{render();if(config.initialFolder)await loadFolder(config.initialFolder);}}catch(e){message(e.message,true);}})();
 
 // A lightweight revision check fetches photos only after a filesystem rescan.
 let checkingFolder=false;
